@@ -27,7 +27,7 @@ out via the agatcomp.ru contacts so the historical record can be completed.
 ## About this reimplementation
 
 A single self-contained HTML file — no dependencies, no build step. Open
-`kling.html` in any modern browser.
+`index.html` in any modern browser.
 
 Faithful to the mechanics described on the agatcomp.ru page:
 
@@ -45,7 +45,7 @@ Faithful to the mechanics described on the agatcomp.ru page:
 
 | File         | Purpose                                          |
 | ------------ | ------------------------------------------------ |
-| `kling.html` | The game — single self-contained HTML file.      |
+| `index.html` | The game — single self-contained HTML file.      |
 | `kling.png`  | Screenshot.                                      |
 | `LICENSE`    | MIT license for this reimplementation.           |
 | `README.md`  | This file.                                       |
