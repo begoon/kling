@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>КЛИНГ — Космические Войны (Агат-9)</title>
+<style>
+  :root {
+    --bg:#000;
+    --fg:#33ff66;
+    --dim:#1a8a3a;
+    --warn:#ffcc33;
+    --bad:#ff4444;
+    --base:#66ccff;
+    --star:#ffee66;
+    --kling:#ff5577;
+    --ship:#ffffff;
+    --frame:#226644;
+  }
+  * { box-sizing:border-box; }
+  html,body {
+    margin:0; padding:0; background:var(--bg); color:var(--fg);
+    font-family: "Courier New", ui-monospace, monospace;
+    min-height:100vh;
+  }
+  body {
+    display:flex; flex-direction:column; align-items:center;
+    padding:14px;
+  }
+  h1 {
+    font-size:18px; margin:0 0 8px; letter-spacing:2px;
+    text-shadow:0 0 6px var(--fg);
+  }
+  .sub { font-size:11px; color:var(--dim); margin-bottom:10px; }
+  .wrap {
+    display:grid;
+    grid-template-columns: 320px 320px;
+    grid-template-rows: auto auto;
+    gap:12px;
+    max-width:680px;
+    width:100%;
+  }
+  .panel {
+    border:1px solid var(--frame);
+    border-radius:6px;
+    padding:8px;
+    background: #020a04;
+  }
+  .panel h2 {
+    font-size:12px; margin:0 0 6px; color:var(--fg);
+    letter-spacing:1px;
+    border-bottom:1px dashed var(--frame);
+    padding-bottom:4px;
+  }
+  .grid {
+    display:grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap:2px;
+    font-size:13px;
+  }
+  .cell {
+    aspect-ratio: 1/1;
+    display:flex; align-items:center; justify-content:center;
+    background:#001a08;
+    border:1px solid #0a3318;
+    font-weight:bold;
+    user-select:none;
+    color:var(--dim);
+  }
+  .lr-cell {
+    aspect-ratio: auto;
+    height: 30px;
+    font-size:11px;
+    letter-spacing:1px;
+  }
+  .lr-cell.current { outline:1px solid var(--ship); }
+  .lr-cell.unknown { color:#222; }
+  .sym-K { color:var(--kling); }
+  .sym-B { color:var(--base); }
+  .sym-star { color:var(--star); }
+  .sym-S { color:var(--ship); background:#0d3319; }
+  .log {
+    grid-column: 1 / span 2;
+    height: 200px;
+    overflow-y:auto;
+    background:#020a04;
+    border:1px solid var(--frame);
+    border-radius:6px;
+    padding:8px;
+    font-size:12px;
+    line-height:1.4;
+    white-space:pre-wrap;
+  }
+  .log .ok { color:var(--fg); }
+  .log .warn { color:var(--warn); }
+  .log .bad { color:var(--bad); }
+  .log .dim { color:var(--dim); }
+  .status {
+    grid-column: 1 / span 2;
+    display:grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap:6px;
+    font-size:11px;
+  }
+  .status .box {
+    border:1px solid var(--frame);
+    padding:6px;
+    border-radius:4px;
+    background:#020a04;
+  }
+  .status .box b { color:var(--warn); }
+  .cmd {
+    grid-column: 1 / span 2;
+    display:flex; gap:6px; flex-wrap:wrap;
+    align-items:center;
+  }
+  .cmd input {
+    flex:1 1 200px;
+    background:#001a08;
+    color:var(--fg);
+    border:1px solid var(--frame);
+    padding:6px 8px;
+    font-family: inherit;
+    font-size:13px;
+    outline:none;
+  }
+  .cmd input:focus { border-color:var(--fg); }
+  .cmd button {
+    background:#0a3318;
+    color:var(--fg);
+    border:1px solid var(--frame);
+    padding:6px 10px;
+    cursor:pointer;
+    font-family:inherit;
+    font-size:12px;
+  }
+  .cmd button:hover { background:#114422; }
+  .menu {
+    grid-column: 1 / span 2;
+    font-size:11px;
+    color:var(--dim);
+    line-height:1.6;
+  }
+  .menu b { color:var(--fg); }
+  .compass {
+    font-size:10px;
+    color:var(--dim);
+    text-align:center;
+    margin-top:4px;
+    white-space:pre;
+    font-family:monospace;
+  }
+  .bar { height:6px; background:#0a2010; border:1px solid var(--frame); margin-top:3px; }
+  .bar > div { height:100%; background:var(--fg); }
+  .bar.low > div { background:var(--warn); }
+  .bar.crit > div { background:var(--bad); }
+  @media (max-width:700px) {
+    .wrap { grid-template-columns: 1fr; max-width:340px; }
+    .status { grid-template-columns: repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+  <h1>К Л И Н Г</h1>
+  <div class="sub">Космические Войны &middot; реконструкция игры для ПЭВМ АГАТ-9</div>
+  <div class="wrap">
+    <div class="panel">
+      <h2>ДАЛЬНИЙ РАДАР</h2>
+      <div id="lr" class="grid"></div>
+      <div class="compass">сектор: #КЗБ (Клинги · Звёзды · Базы)</div>
+    </div>
+    <div class="panel">
+      <h2>БЛИЖНИЙ РАДАР</h2>
+      <div id="sr" class="grid"></div>
+      <div class="compass">K=клинг  B=база  *=звезда  S=вы</div>
+    </div>
+
+    <div class="status">
+      <div class="box">Звёздная дата<br><b id="st-date">—</b></div>
+      <div class="box">Сектор<br><b id="st-loc">—</b></div>
+      <div class="box">Клингов осталось<br><b id="st-kling">—</b></div>
+      <div class="box">Баз<br><b id="st-base">—</b></div>
+      <div class="box">Энергия<br><b id="st-en">—</b><div class="bar" id="bar-en"><div></div></div></div>
+      <div class="box">Щиты<br><b id="st-sh">—</b><div class="bar" id="bar-sh"><div></div></div></div>
+      <div class="box">Лаз. импульсы<br><b id="st-lz">—</b></div>
+      <div class="box">Дальний радар<br><b id="st-rad">—</b></div>
+    </div>
+
+    <div class="log" id="log"></div>
+
+    <div class="cmd">
+      <input id="inp" autocomplete="off" placeholder="команда…" autofocus>
+      <button id="go">↵</button>
+      <button id="restart">Заново</button>
+    </div>
+
+    <div class="menu">
+      <b>1</b>=Двигатель &nbsp; <b>2</b>=Дальний радар &nbsp; <b>3</b>=Фазор &nbsp;
+      <b>4</b>=Лазер &nbsp; <b>5</b>=Щит &nbsp; <b>6</b>=Конец игры &nbsp;
+      <b>?</b>=Помощь
+      <br>
+      Курс: 1=восток, 3=север, 5=запад, 7=юг (дробные допустимы: 1.5 = СВ).
+    </div>
+  </div>
+
+<script>
+"use strict";
+
+// ---------- константы ----------
+const GAL = 8;          // сектора по стороне
+const SEC = 8;          // клетки в секторе
+const NOM_ENERGY = 3000;
+const NOM_TORP = 10;
+const KLING_ENERGY = 350;
+const ENGINE_BASE = 5;
+const ENGINE_PER_UNIT = 2;
+
+// ---------- состояние ----------
+let G;        // галактика [gx][gy] = {k,b,s, scanned}
+let sector;   // 8x8 сетка текущего сектора
+let ship;     // {gx,gy,sx,sy, energy, shields, torp, radarBroken, stardate}
+let totalKlings;
+let totalBases;
+let gameOver;
+let stage;    // ожидаемый ввод: 'cmd' | 'engine-course' | 'engine-dist' | 'phasor' | 'laser-course' | 'shield'
+let pending;  // временные данные между шагами
+
+const $ = id => document.getElementById(id);
+const logEl = $("log");
+
+function logLine(text, cls="ok") {
+  const div = document.createElement("div");
+  div.className = cls;
+  div.textContent = text;
+  logEl.appendChild(div);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function rand(n){ return Math.floor(Math.random()*n); }
+
+// ---------- инициализация ----------
+function newGame() {
+  G = [];
+  totalKlings = 0;
+  totalBases = 0;
+  for (let x=0; x<GAL; x++) {
+    G[x] = [];
+    for (let y=0; y<GAL; y++) {
+      const k = (Math.random() < 0.25) ? 1 + rand(3) : 0;
+      const b = (Math.random() < 0.18) ? 1 : 0;
+      const s = 1 + rand(7);
+      G[x][y] = {k,b,s, scanned:false};
+      totalKlings += k;
+      totalBases += b;
+    }
+  }
+  // гарантируем хотя бы 8 клингов и 3 базы
+  while (totalKlings < 10) {
+    const x=rand(GAL),y=rand(GAL);
+    G[x][y].k++; totalKlings++;
+  }
+  while (totalBases < 3) {
+    const x=rand(GAL),y=rand(GAL);
+    if (!G[x][y].b) { G[x][y].b = 1; totalBases++; }
+  }
+  ship = {
+    gx: rand(GAL), gy: rand(GAL),
+    sx: 3, sy: 3,
+    energy: NOM_ENERGY,
+    shields: 0,
+    torp: NOM_TORP,
+    radarBroken: 0,
+    stardate: 2200 + rand(100),
+  };
+  // не стартуем на клинге/звезде/базе
+  G[ship.gx][ship.gy].k = Math.max(0, G[ship.gx][ship.gy].k);
+
+  // подсевем 2 клингов в стартовый сектор — засада
+  G[ship.gx][ship.gy].k = Math.max(2, G[ship.gx][ship.gy].k);
+  ship.radarBroken = 8;
+  totalKlings = countAllKlings();
+
+  gameOver = false;
+  stage = "cmd";
+  pending = null;
+  logEl.innerHTML = "";
+
+  logLine("== КОМАНДИР, ВАМ ДОВЕРЕН БОЕВОЙ ЗВЕЗДОЛЁТ ==", "warn");
+  logLine(`Задача: уничтожить ВСЕХ клингов в галактике (${totalKlings} ед.).`);
+  logLine(`Базы для дозаправки: ${totalBases}.`);
+  logLine("");
+  logLine("ВНИМАНИЕ! Засада: два клинга атаковали при старте.", "bad");
+  logLine("Дальний радар повреждён, ремонт ~8 ходов.", "bad");
+  logLine("");
+  logLine("Введите команду (1-6), либо '?' для справки.", "dim");
+
+  enterSector();
+  klingFire();   // первая атака засады
+  render();
+}
+
+function countAllKlings(){
+  let n=0; for(let x=0;x<GAL;x++) for(let y=0;y<GAL;y++) n+=G[x][y].k;
+  return n;
+}
+
+function enterSector() {
+  sector = [];
+  for (let x=0; x<SEC; x++) {
+    sector[x] = [];
+    for (let y=0; y<SEC; y++) sector[x][y] = ".";
+  }
+  const sec = G[ship.gx][ship.gy];
+  const used = new Set();
+  function place(sym) {
+    while (true) {
+      const x=rand(SEC), y=rand(SEC);
+      const key = x+","+y;
+      if (used.has(key)) continue;
+      if (x===ship.sx && y===ship.sy) continue;
+      used.add(key);
+      sector[x][y] = sym;
+      return {x,y};
+    }
+  }
+  for (let i=0;i<sec.k;i++) place("K");
+  for (let i=0;i<sec.b;i++) place("B");
+  for (let i=0;i<sec.s;i++) place("*");
+  sector[ship.sx][ship.sy] = "S";
+  sec.scanned = true;
+}
+
+// ---------- отрисовка ----------
+function render() {
+  // Дальний радар
+  const lr = $("lr");
+  lr.innerHTML = "";
+  for (let y=0; y<GAL; y++) {
+    for (let x=0; x<GAL; x++) {
+      const c = document.createElement("div");
+      c.className = "cell lr-cell";
+      if (x===ship.gx && y===ship.gy) c.classList.add("current");
+      const s = G[x][y];
+      if (s.scanned || ship.radarBroken===0) {
+        const txt = `${s.k}${s.s}${s.b}`;
+        c.textContent = txt;
+        if (s.k>0) c.style.color = "var(--kling)";
+        else if (s.b>0) c.style.color = "var(--base)";
+        else c.style.color = "var(--dim)";
+      } else {
+        c.classList.add("unknown");
+        c.textContent = "···";
+      }
+      lr.appendChild(c);
+    }
+  }
+  // Ближний радар
+  const sr = $("sr");
+  sr.innerHTML = "";
+  for (let y=0; y<SEC; y++) {
+    for (let x=0; x<SEC; x++) {
+      const c = document.createElement("div");
+      c.className = "cell";
+      const v = sector[x][y];
+      c.textContent = v;
+      if (v==="K") c.className += " sym-K";
+      else if (v==="B") c.className += " sym-B";
+      else if (v==="*") c.className += " sym-star";
+      else if (v==="S") c.className += " sym-S";
+      sr.appendChild(c);
+    }
+  }
+  // Статус
+  $("st-date").textContent = ship.stardate.toFixed(1);
+  $("st-loc").textContent = `[${ship.gx+1},${ship.gy+1}] / [${ship.sx+1},${ship.sy+1}]`;
+  $("st-kling").textContent = countAllKlings();
+  $("st-base").textContent = totalBases;
+  $("st-en").textContent = Math.round(ship.energy);
+  $("st-sh").textContent = Math.round(ship.shields);
+  $("st-lz").textContent = ship.torp;
+  $("st-rad").textContent = ship.radarBroken>0 ? `сломан (${ship.radarBroken})` : "ОК";
+
+  setBar("bar-en", ship.energy / NOM_ENERGY);
+  setBar("bar-sh", ship.shields / NOM_ENERGY);
+}
+function setBar(id, frac) {
+  frac = Math.max(0, Math.min(1, frac));
+  const wrap = $(id);
+  wrap.classList.remove("low","crit");
+  if (frac < 0.15) wrap.classList.add("crit");
+  else if (frac < 0.35) wrap.classList.add("low");
+  wrap.firstElementChild.style.width = (frac*100).toFixed(0)+"%";
+}
+
+// ---------- логика боя ----------
+function klingsHere() {
+  const list = [];
+  for (let x=0;x<SEC;x++) for (let y=0;y<SEC;y++)
+    if (sector[x][y]==="K") list.push({x,y});
+  return list;
+}
+function dist(a,b) {
+  return Math.hypot(a.x-b.x, a.y-b.y);
+}
+
+function klingFire() {
+  const ks = klingsHere();
+  if (!ks.length) return;
+  for (const k of ks) {
+    const d = Math.max(0.5, dist(k, {x:ship.sx,y:ship.sy}));
+    const hit = KLING_ENERGY / (d*d) * (0.5 + Math.random()*0.8);
+    if (ship.shields > 0) {
+      const absorbed = Math.min(ship.shields, hit);
+      ship.shields -= absorbed;
+      const leftover = hit - absorbed;
+      ship.energy -= leftover;
+      logLine(`Клинг [${k.x+1},${k.y+1}] бьёт: ${hit.toFixed(0)} ед. (щит -${absorbed.toFixed(0)}, корпус -${leftover.toFixed(0)})`, "bad");
+    } else {
+      ship.energy -= hit;
+      logLine(`Клинг [${k.x+1},${k.y+1}] бьёт: ${hit.toFixed(0)} ед. в корпус!`, "bad");
+    }
+    if (Math.random() < 0.10 && ship.radarBroken===0) {
+      ship.radarBroken = 3 + rand(6);
+      logLine("Попадание повредило дальний радар!", "warn");
+    }
+  }
+  if (ship.energy <= 0) {
+    ship.energy = 0;
+    endGame(false, "Корпус разрушен. Корабль уничтожен.");
+  }
+}
+
+function fireLaser(courseNum) {
+  if (ship.torp <= 0) { logLine("Нет лазерных импульсов.", "warn"); return; }
+  ship.torp--;
+  const ang = courseToAngle(courseNum);
+  const dx = Math.cos(ang), dy = -Math.sin(ang);
+  let x = ship.sx + 0.5, y = ship.sy + 0.5;
+  logLine(`Залп лазерным импульсом, курс ${courseNum}…`);
+  for (let step=0; step<20; step++) {
+    x += dx*0.5; y += dy*0.5;
+    const ix = Math.floor(x), iy = Math.floor(y);
+    if (ix<0||iy<0||ix>=SEC||iy>=SEC) {
+      logLine("…импульс ушёл за границу сектора.", "dim");
+      return;
+    }
+    if (ix===ship.sx && iy===ship.sy) continue;
+    const v = sector[ix][iy];
+    if (v==="K") {
+      sector[ix][iy] = ".";
+      G[ship.gx][ship.gy].k--;
+      logLine(`>>> Клинг в [${ix+1},${iy+1}] уничтожен!`, "ok");
+      return;
+    }
+    if (v==="*") {
+      logLine(`Импульс поглощён звездой в [${ix+1},${iy+1}].`, "dim");
+      return;
+    }
+    if (v==="B") {
+      logLine(`!!! Вы уничтожили БАЗУ в [${ix+1},${iy+1}]!`, "bad");
+      sector[ix][iy] = ".";
+      G[ship.gx][ship.gy].b--; totalBases--;
+      return;
+    }
+  }
+}
+
+function firePhasor(energy) {
+  if (energy <= 0) { logLine("Нулевая энергия фазора.", "warn"); return; }
+  if (energy > ship.energy) { logLine("Не хватает энергии.", "warn"); return; }
+  ship.energy -= energy;
+  const ks = klingsHere();
+  if (!ks.length) { logLine(`Фазор израсходовал ${energy} ед. впустую — клингов нет.`, "warn"); return; }
+  logLine(`ФАЗОР: выпущено ${energy} ед. на ${ks.length} клинг(ов).`);
+  for (const k of ks) {
+    const d = Math.max(0.5, dist(k, {x:ship.sx,y:ship.sy}));
+    const hit = energy / (d*d);
+    logLine(`  → клинг [${k.x+1},${k.y+1}] (дист ${d.toFixed(1)}): ${hit.toFixed(0)} ед.`);
+    if (hit >= KLING_ENERGY * (0.7 + Math.random()*0.6)) {
+      sector[k.x][k.y] = ".";
+      G[ship.gx][ship.gy].k--;
+      logLine(`     УНИЧТОЖЕН.`, "ok");
+    }
+  }
+}
+
+function courseToAngle(c) {
+  // 1=восток (0°), CCW: 3=север (90°), 5=запад (180°), 7=юг (270°)
+  return ((c-1) * 45) * Math.PI / 180;
+}
+
+function moveShip(course, dist) {
+  if (dist <= 0 || course <= 0) {
+    logLine("Двигатель не включён (нулевые параметры).", "warn");
+    return;
+  }
+  const cost = ENGINE_BASE + ENGINE_PER_UNIT * dist;
+  if (cost > ship.energy) {
+    logLine(`Не хватает энергии (${cost.toFixed(0)} нужно, ${ship.energy.toFixed(0)} есть).`, "warn");
+    return;
+  }
+  ship.energy -= cost;
+  const ang = courseToAngle(course);
+  const dx = Math.cos(ang), dy = -Math.sin(ang);
+  // 1 галактическая единица = 1 сектор. Двигаемся по клеткам в пределах сектора, при выходе — переходим на след. сектор.
+  let totalCells = dist * SEC;
+  let x = ship.sx + 0.5, y = ship.sy + 0.5;
+  sector[ship.sx][ship.sy] = ".";
+  let blocked = false;
+
+  for (let step=0; step<totalCells; step++) {
+    let nx = x + dx, ny = y + dy;
+    // выход за пределы сектора?
+    while (nx<0 || ny<0 || nx>=SEC || ny>=SEC) {
+      // переход в соседний сектор
+      let ngx = ship.gx, ngy = ship.gy;
+      if (nx<0) { ngx--; nx += SEC; }
+      else if (nx>=SEC) { ngx++; nx -= SEC; }
+      if (ny<0) { ngy--; ny += SEC; }
+      else if (ny>=SEC) { ngy++; ny -= SEC; }
+      if (ngx<0||ngy<0||ngx>=GAL||ngy>=GAL) {
+        logLine("Граница галактики — двигатель остановлен.", "warn");
+        blocked = true; break;
+      }
+      ship.gx = ngx; ship.gy = ngy;
+      enterSector();
+      sector[Math.floor(nx)][Math.floor(ny)] = ".";
+    }
+    if (blocked) break;
+    const ix = Math.floor(nx), iy = Math.floor(ny);
+    const v = sector[ix][iy];
+    if (v==="*") { logLine(`Звезда в [${ix+1},${iy+1}] — путь заблокирован.`, "warn"); blocked = true; break; }
+    if (v==="K") { logLine(`Клинг в [${ix+1},${iy+1}] — путь заблокирован.`, "warn"); blocked = true; break; }
+    if (v==="B") {
+      // стыковка
+      ship.sx = ix; ship.sy = iy;
+      ship.energy = NOM_ENERGY;
+      ship.torp = NOM_TORP;
+      ship.shields = 0;
+      logLine(`*** СТЫКОВКА с базой [${ix+1},${iy+1}]. Энергия и лазеры пополнены. ***`, "ok");
+      sector[ix][iy] = "B";  // база остаётся, корабль рядом? для простоты: переместим на ближайшую свободную
+      // ищем свободную соседнюю
+      let placed = false;
+      for (let ox=-1;ox<=1 && !placed;ox++) for (let oy=-1;oy<=1 && !placed;oy++) {
+        if (ox===0&&oy===0) continue;
+        const px=ix+ox, py=iy+oy;
+        if (px<0||py<0||px>=SEC||py>=SEC) continue;
+        if (sector[px][py]===".") { ship.sx=px; ship.sy=py; sector[px][py]="S"; placed=true; }
+      }
+      if (!placed) { /* безвыходно — оставим S поверх B */ ship.sx=ix; ship.sy=iy; sector[ix][iy]="S"; }
+      ship.stardate += 0.5;
+      if (ship.radarBroken>0) ship.radarBroken = Math.max(0, ship.radarBroken-2);
+      tickKlings();
+      return;
+    }
+    x = nx; y = ny;
+  }
+  ship.sx = Math.max(0,Math.min(SEC-1, Math.floor(x)));
+  ship.sy = Math.max(0,Math.min(SEC-1, Math.floor(y)));
+  if (sector[ship.sx][ship.sy] !== ".") {
+    // на занятую попасть нельзя — найти свободную рядом
+    outer:
+    for (let r=1;r<SEC;r++) for (let ox=-r;ox<=r;ox++) for (let oy=-r;oy<=r;oy++) {
+      const px=ship.sx+ox, py=ship.sy+oy;
+      if (px<0||py<0||px>=SEC||py>=SEC) continue;
+      if (sector[px][py]===".") { ship.sx=px; ship.sy=py; break outer; }
+    }
+  }
+  sector[ship.sx][ship.sy] = "S";
+  ship.stardate += 0.2 * dist;
+  tickKlings();
+}
+
+function tickKlings() {
+  if (ship.radarBroken>0) ship.radarBroken--;
+  if (klingsHere().length) klingFire();
+  checkVictory();
+}
+
+function checkVictory() {
+  if (countAllKlings() === 0) endGame(true, "ВСЕ КЛИНГИ УНИЧТОЖЕНЫ. ГАЛАКТИКА СПАСЕНА!");
+}
+
+function endGame(win, msg) {
+  gameOver = true;
+  logLine("", "ok");
+  logLine(win ? "★★★ ПОБЕДА ★★★" : "✕✕✕ ПОРАЖЕНИЕ ✕✕✕", win ? "ok" : "bad");
+  logLine(msg, win ? "ok" : "bad");
+  logLine(`Звёздная дата: ${ship.stardate.toFixed(1)}.  Нажмите «Заново» для новой игры.`, "dim");
+}
+
+// ---------- ввод команд ----------
+function handleInput(raw) {
+  const s = raw.trim();
+  if (!s) return;
+  logLine("> " + s, "dim");
+  if (gameOver) { logLine("Игра окончена. Нажмите «Заново».", "warn"); return; }
+
+  if (s === "?" || s.toLowerCase() === "help" || s.toLowerCase() === "помощь") {
+    showHelp(); return;
+  }
+
+  switch (stage) {
+    case "cmd": {
+      const n = parseInt(s, 10);
+      if (n === 1) { stage="engine-course"; logLine("Двигатель: введите КУРС (1-8, дроби допустимы)."); return; }
+      if (n === 2) {
+        if (ship.radarBroken>0) logLine("Дальний радар повреждён. Виден только посещённый сектор.", "warn");
+        else logLine("Дальний радар: см. левую панель.");
+        return;
+      }
+      if (n === 3) { stage="phasor"; logLine(`Фазор: введите энергию (доступно ${Math.round(ship.energy)}).`); return; }
+      if (n === 4) { stage="laser-course"; logLine(`Лазер: введите КУРС (1-8). Импульсов: ${ship.torp}.`); return; }
+      if (n === 5) { stage="shield"; logLine(`Щит: введите энергию для щита (сейчас ${Math.round(ship.shields)}, корпус ${Math.round(ship.energy)}).`); return; }
+      if (n === 6) { endGame(false, "Командир сдался."); return; }
+      logLine("Неизвестная команда. Введите 1-6 или ?.", "warn"); return;
+    }
+    case "engine-course": {
+      const c = parseFloat(s);
+      if (isNaN(c) || c<=0 || c>=9) { logLine("Курс 1..8.999. Попробуйте снова.", "warn"); return; }
+      pending = { course: c };
+      stage = "engine-dist";
+      logLine("Двигатель: введите ДАЛЬНОСТЬ (галактических единиц, напр. 0.5, 1, 2).");
+      return;
+    }
+    case "engine-dist": {
+      const d = parseFloat(s);
+      if (isNaN(d) || d<=0) { stage="cmd"; pending=null; logLine("Нулевая дальность. Двигатель не включён.", "warn"); return; }
+      const c = pending.course;
+      stage = "cmd"; pending = null;
+      moveShip(c, d);
+      render();
+      return;
+    }
+    case "phasor": {
+      const e = parseInt(s,10);
+      stage = "cmd";
+      if (isNaN(e) || e<=0) { logLine("Нулевая энергия. Отмена.", "warn"); return; }
+      firePhasor(e);
+      tickKlings(); render();
+      return;
+    }
+    case "laser-course": {
+      const c = parseFloat(s);
+      stage = "cmd";
+      if (isNaN(c) || c<=0 || c>=9) { logLine("Курс 1..8.999.", "warn"); return; }
+      fireLaser(c);
+      tickKlings(); render();
+      return;
+    }
+    case "shield": {
+      const e = parseInt(s,10);
+      stage = "cmd";
+      if (isNaN(e) || e<0) { logLine("Неверное значение.", "warn"); return; }
+      if (e > ship.energy + ship.shields) { logLine("Недостаточно общей энергии.", "warn"); return; }
+      // переносим разницу
+      const delta = e - ship.shields;
+      ship.shields = e;
+      ship.energy -= delta;
+      logLine(`Щиты установлены: ${e} ед.`);
+      render();
+      return;
+    }
+  }
+}
+
+function showHelp() {
+  logLine("СПРАВКА:", "warn");
+  logLine("  1 Двигатель — указать курс (1..8, дроби) и дальность (1 = соседний сектор).");
+  logLine("  2 Дальний радар — карта галактики; в каждой клетке К/З/Б.");
+  logLine("  3 Фазор — энергия делится по всем клингам в секторе, ослабевая как 1/d².");
+  logLine("  4 Лазер — точечный выстрел в выбранном направлении (расход 1 импульс).");
+  logLine("  5 Щит — переложить энергию из корпуса в щит. Щит поглощает удары первым.");
+  logLine("  6 Конец игры.");
+  logLine("Курс: 1=восток, 2=СВ, 3=север, 4=СЗ, 5=запад, 6=ЮЗ, 7=юг, 8=ЮВ.", "dim");
+  logLine("Норма: энергия 3000, лазеров 10. Клинг 350 ед. Двигатель: 5 + 2/ед.", "dim");
+}
+
+// ---------- bindings ----------
+$("go").addEventListener("click", () => {
+  const v = $("inp").value; $("inp").value = ""; handleInput(v); $("inp").focus();
+});
+$("inp").addEventListener("keydown", e => {
+  if (e.key === "Enter") { $("go").click(); }
+});
+$("restart").addEventListener("click", () => { newGame(); $("inp").focus(); });
+
+newGame();
+</script>
+</body>
+</html>
