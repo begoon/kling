@@ -40,6 +40,8 @@ the random distributions, the melodies and even the bugs follow the original.
 - Stop next to a base (`$`) to refuel, rearm and repair everything
 - As on the Agat, the game ends at the BASIC prompt: type `RUN` to play again
 
+See [GAMEPLAY.md](GAMEPLAY.md) for the full rules and tips.
+
 What is not exact:
 
 - The letter shapes seen on the original screenshot are copied from it; the
@@ -62,6 +64,7 @@ the `CALL 770` sounds at every prompt.
 | File              | Purpose                                              |
 | ----------------- | ---------------------------------------------------- |
 | `index.html`      | The game, a single self-contained HTML file.         |
+| `GAMEPLAY.md`     | How to play: rules, commands and tips.               |
 | `kling.png`       | Screenshot.                                          |
 | `reference/`      | The original game: disk archive, listing, screenshot.|
 | `test/compare.js` | Comparison of the port with the original listing.    |
